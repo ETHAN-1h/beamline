@@ -156,6 +156,8 @@ namespace LumaGrid
         {
             var doc = new XmlDocument();
             doc.LoadXml(text);
+            var onyx = ParseOnyx(doc);
+            if (onyx != null) return onyx;
             var rows = new List<ImportRow>();
             foreach (XmlElement e in doc.GetElementsByTagName("*"))
             {
@@ -190,6 +192,43 @@ namespace LumaGrid
             return rows;
         }
 
+        // ONYX "Export Patch" report (<ShowName>.Fixture.ONYX.xml):
+        // <Fixtures><Fixture nr="10" name="FOH 1" manufacturer="VANGAA" model="VG-PB200W-C" cntChannels="5"
+        //   moniker="...:VANGAA/VG-PB200W-C/<mode>.xml"><DMXChannel universe="3" startAddress="10"/></Fixture>
+        static List<ImportRow> ParseOnyx(XmlDocument doc)
+        {
+            var root = doc.DocumentElement;
+            if (root == null || root.Name != "Fixtures") return null;
+            var fixtures = root.SelectNodes("Fixture");
+            if (fixtures.Count == 0) return null;
+            var rows = new List<ImportRow>();
+            foreach (XmlElement f in fixtures)
+            {
+                var dmx = f.SelectSingleNode("DMXChannel") as XmlElement;
+                if (dmx == null) continue;                        // virtual Onyx items (zones, processors) have no DMX
+                var r = new ImportRow();
+                r.Id = ParseInt(f.GetAttribute("nr"));
+                r.Manufacturer = f.GetAttribute("manufacturer").Trim();
+                r.Model = f.GetAttribute("model").Trim();
+                r.Channels = ParseInt(f.GetAttribute("cntChannels"));
+                // mode = last part of the library moniker, minus ".xml" and any "?option"
+                string mon = f.GetAttribute("moniker");
+                string mode = mon.Contains("/") ? mon.Substring(mon.LastIndexOf('/') + 1) : "";
+                int q = mode.IndexOf('?'); if (q >= 0) mode = mode.Substring(0, q);
+                if (mode.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) mode = mode.Substring(0, mode.Length - 4);
+                if (mode.Equals(r.Model, StringComparison.OrdinalIgnoreCase)) mode = "";
+                r.Mode = mode.Trim();
+                string name = f.GetAttribute("name").Trim();
+                if (name.Length == 0 || name == "Main" || name == "Fixture")
+                    name = (f.GetAttribute("displayName").Trim().Length > 0 ? f.GetAttribute("displayName").Trim() : r.Model) + " " + r.Id;
+                r.Name = name;
+                r.Universe = ParseInt(dmx.GetAttribute("universe"));
+                r.Address = ParseInt(dmx.GetAttribute("startAddress"));
+                if (r.Address > 0) rows.Add(r);
+            }
+            return rows;
+        }
+
         static string First(Dictionary<string, string> d, params string[] keys)
         {
             string v;
@@ -206,7 +245,11 @@ namespace LumaGrid
             if (exact != null) return exact;
 
             string family;
-            if (Has(s, "spot", "profile")) family = "Moving Head Spot";
+            bool small = r.Channels > 0 && r.Channels <= 8;   // small colour fixtures, not movers
+            if (small && Has(s, "rgbaw", "rgbawuv", "rgbwauv", "hex", "6in1", "6-in-1")) family = "RGBAW+UV Par";
+            else if (small && Has(s, "rgbw", "quad", "4in1", "4-in-1")) family = "RGBW Par";
+            else if (small && Has(s, "washer", "strip", "bar", "batten")) family = r.Channels == 4 ? "RGBW Par" : "LED Bar RGB";
+            else if (Has(s, "spot", "profile")) family = "Moving Head Spot";
             else if (Has(s, "beam", "sharpy")) family = "Moving Head Beam";
             else if (Has(s, "wash", "aura", "zoom")) family = "Moving Head Wash";
             else if (Has(s, "strobe", "atomic", "jdc")) family = "Strobe";
@@ -214,7 +257,7 @@ namespace LumaGrid
             else if (Has(s, "fog", "haze", "hazer", "smoke")) family = "Fog / Haze";
             else if (Has(s, "rgbaw", "rgbawuv", "rgbwauv", "hex", "6in1", "6-in-1")) family = "RGBAW+UV Par";
             else if (Has(s, "rgbw", "quad", "4in1", "4-in-1")) family = "RGBW Par";
-            else if (Has(s, "bar", "batten", "strip")) family = "LED Bar RGB";
+            else if (Has(s, "bar", "batten", "strip", "washer")) family = r.Channels == 4 ? "RGBW Par" : "LED Bar RGB";
             else if (Has(s, "rgb", "par", "led")) family = "RGB Par";
             else if (Has(s, "dimmer", "conventional", "source four", "s4", "fresnel", "ellipsoidal", "leko", "pc ", "generic")) family = "Dimmer";
             else family = r.Channels == 1 ? "Dimmer" : null;

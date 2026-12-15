@@ -15,11 +15,11 @@ namespace LumaGrid
         FixtureView fixView;
 
         // program page
-        FlowLayoutPanel famPanel, groupPanel, presetPanel;
+        FlowLayoutPanel famPanel, presetPanel;
+        GroupGrid groupGrid;
+        IconBar famBar;
         Label lblSel, lblProg, lblPresetHeader;
-        Button[] famBtns;
-        Button btnHighlight;
-        int family = 0;               // 0 Intensity, 1 Color, 2 Position, 3 Beam, 4 FX
+        int family = 1;               // 0 Intensity, 1 Color, 2 Position, 3 Beam, 4 FX
         bool paramLoading;
         int posFan = 0;
         Control fxBox;
@@ -38,50 +38,72 @@ namespace LumaGrid
         Control BuildProgramPage()
         {
             var page = Page();
-            page.Controls.Add(Header("Selection"));
-            page.Controls.Add(Flow(
-                Btn("All", (s, e) => SetSelection(AllIds())),
-                Btn("None", (s, e) => SetSelection(new List<int>())),
-                Btn("◀ Prev", (s, e) => StepSelection(-1)),
-                Btn("Next ▶", (s, e) => StepSelection(1)),
-                Btn("Odd", (s, e) => OddEven(0)),
-                Btn("Even", (s, e) => OddEven(1))));
-            lblSel = Hint("");
-            page.Controls.Add(lblSel);
-            groupPanel = WrapFlow();
-            page.Controls.Add(groupPanel);
+            int W = S(492);
 
-            page.Controls.Add(Header("Parameters"));
-            var fr = Flow();
-            famBtns = new Button[FamNames.Length];
+            // parameter area on top (colour wheel, sliders, position pad…) like ONYX's encoder area
+            famPanel = new FlowLayoutPanel();
+            famPanel.FlowDirection = FlowDirection.TopDown; famPanel.WrapContents = false; famPanel.AutoSize = true;
+            famPanel.MinimumSize = new Size(W, S(120));
+            famPanel.Margin = new Padding(0, S(4), 0, 0);
+            page.Controls.Add(famPanel);
+
+            // family icons (Intensity, Colour, Position, Beam, FX)
+            famBar = new IconBar(); famBar.ShowLabels = false; famBar.ItemWidth = S(50);
+            famBar.Size = new Size(W, S(50)); famBar.BackColor = Color.FromArgb(20, 20, 22);
+            famBar.Margin = new Padding(0, S(6), 0, 0);
+            var famIcons = new Action<Graphics, Rectangle, Pen, Brush>[] { IconBar.Sliders, IconBar.Swatch, IconBar.Crosshair, IconBar.Beam, IconBar.FxIcon };
             for (int i = 0; i < FamNames.Length; i++)
             {
                 int idx = i;
-                famBtns[i] = Btn(FamNames[i], (s, e) => { family = idx; RebuildFamily(); });
-                famBtns[i].AutoSize = false; famBtns[i].Size = new Size(S(92), S(30));
-                fr.Controls.Add(famBtns[i]);
+                famBar.Add(FamNames[i], famIcons[i], () => { family = idx; RebuildFamily(); }, () => family == idx);
             }
-            page.Controls.Add(fr);
+            page.Controls.Add(famBar);
 
-            famPanel = new FlowLayoutPanel();
-            famPanel.FlowDirection = FlowDirection.TopDown; famPanel.WrapContents = false; famPanel.AutoSize = true;
-            famPanel.Margin = new Padding(0, S(6), 0, 0);
-            page.Controls.Add(famPanel);
+            // selection tools
+            var tools = new IconBar(); tools.Size = new Size(W, S(62)); tools.Margin = new Padding(0, S(4), 0, 0);
+            tools.Add("Last", IconBar.ArrowLeft, () => StepSelection(-1));
+            tools.Add("Next", IconBar.ArrowRight, () => StepSelection(1));
+            tools.Add("HighLight", IconBar.Bulb, () => { rig.Highlight = !rig.Highlight; }, () => rig.Highlight);
+            tools.Add("Locate", IconBar.Crosshair, () => Locate());
+            tools.Add("Odd", IconBar.GridOdd, () => OddEven(0));
+            tools.Add("Even", IconBar.GridEven, () => OddEven(1));
+            tools.Add("Deselect", IconBar.GridEmpty, () => SetSelection(new List<int>()));
+            tools.Add("Select All", IconBar.GridFull, () => SetSelection(AllIds()));
+            tools.Add("Clear", IconBar.Eraser, () => { rig.ClearProgrammer(); RefreshFxList(); RebuildFamily(); });
+            page.Controls.Add(tools);
+
+            lblSel = Hint("");
+            page.Controls.Add(lblSel);
+
+            groupGrid = new GroupGrid();
+            groupGrid.Width = W; groupGrid.Margin = new Padding(0, S(2), 0, 0);
+            groupGrid.Selection = () => rig.Selection;
+            groupGrid.GroupClicked = (g, ctrl) =>
+            {
+                var sel = ctrl ? new List<int>(rig.Selection) : new List<int>();
+                foreach (int id in g.Ids) if (!sel.Contains(id)) sel.Add(id);
+                SetSelection(sel);
+            };
+            groupGrid.EmptyClicked = slot =>
+            {
+                if (rig.Selection.Count == 0) return;
+                string n = Prompt("Record group " + slot, "Group name:", "Group " + slot);
+                if (n == null) return;
+                var g = new Group(); g.Name = n; g.Number = slot; g.Ids = new List<int>(rig.Selection);
+                groups.Add(g);
+                RebuildGroups();
+            };
+            groupGrid.GroupMenu = (g, p) => GroupMenu(g, groupGrid, p);
+            page.Controls.Add(groupGrid);
+            page.Controls.Add(Hint("Tap a group to select it (Ctrl = add). Select fixtures, then tap an empty box to record a group. Right-click a group to edit it."));
 
             lblPresetHeader = Header("Presets");
             page.Controls.Add(lblPresetHeader);
             presetPanel = WrapFlow();
             page.Controls.Add(presetPanel);
 
-            page.Controls.Add(Header("Programmer"));
-            btnHighlight = Btn("Highlight", (s, e) => { rig.Highlight = !rig.Highlight; btnHighlight.BackColor = rig.Highlight ? Theme.Accent : Theme.Button; });
-            page.Controls.Add(Flow(btnHighlight,
-                Btn("Locate", (s, e) => Locate()),
-                Btn("Clear programmer", (s, e) => { rig.ClearProgrammer(); RefreshFxList(); RebuildFamily(); })));
             lblProg = Hint("");
             page.Controls.Add(lblProg);
-            page.Controls.Add(Hint("Values you set live in the programmer (red labels) and override cues until you Clear. " +
-                                   "Record a cue on the Cues tab to store them."));
             fxBox = BuildFxBox();
             return page;
         }
@@ -105,6 +127,7 @@ namespace LumaGrid
                                       : ids.Count + " selected: " + Compact(ids);
             lblSel.Text = t;
             fixView.Invalidate();
+            if (groupGrid != null) groupGrid.Invalidate();
             RebuildFamily();
         }
 
@@ -163,7 +186,7 @@ namespace LumaGrid
         void RebuildFamily()
         {
             if (famPanel == null) return;
-            for (int i = 0; i < famBtns.Length; i++) famBtns[i].BackColor = i == family ? Theme.Accent : Theme.Button;
+            famBar.Invalidate();
             famPanel.SuspendLayout();
             var old = famPanel.Controls.Cast<Control>().ToList();
             famPanel.Controls.Clear();
@@ -176,7 +199,10 @@ namespace LumaGrid
                 RefreshFxList();
             }
             else if (fixtures.Count == 0)
-                famPanel.Controls.Add(Hint("Select some fixtures to see their parameters."));
+            {
+                if (family == 1) AddColorPicker(new List<int>());
+                else famPanel.Controls.Add(Hint("No fixture selected — pick fixtures on the left or tap a group below."));
+            }
             else
             {
                 var ids = fixtures.Select(f => f.Id).ToList();
@@ -250,6 +276,19 @@ namespace LumaGrid
 
         void AddColorPicker(List<int> ids)
         {
+            var wheel = new ColorWheel();
+            wheel.Size = new Size(S(492), S(330));
+            if (ids.Count > 0)
+            {
+                var fx0 = rig.ById(ids[0]);
+                if (fx0 != null && fx0.T != null && fx0.T.HasRgb) wheel.SetRgb(rig.Current(fx0.Id, "Red"), rig.Current(fx0.Id, "Green"), rig.Current(fx0.Id, "Blue"));
+                else wheel.SetRgb(1, 1, 1);
+            }
+            else wheel.SetRgb(1, 1, 1);
+            wheel.Changed = (r, g, b) => { if (ids.Count > 0) rig.SetColor(ids, r, g, b); };
+            wheel.Released = () => { if (ids.Count > 0) RebuildFamily(); };
+            famPanel.Controls.Add(wheel);
+            if (ids.Count == 0) return;
             var swatches = new[] {
                 new { N = "Red", C = Color.FromArgb(255, 0, 0) }, new { N = "Orange", C = Color.FromArgb(255, 128, 0) },
                 new { N = "Yellow", C = Color.FromArgb(255, 255, 0) }, new { N = "Green", C = Color.FromArgb(0, 255, 0) },
@@ -263,7 +302,7 @@ namespace LumaGrid
             {
                 var c = sw.C;
                 var b = Btn("", (s, e) => { rig.SetColor(ids, c.R / 255.0, c.G / 255.0, c.B / 255.0); RebuildFamily(); });
-                b.AutoSize = false; b.Size = new Size(S(38), S(30)); b.BackColor = c;
+                b.AutoSize = false; b.Size = new Size(S(36), S(26)); b.BackColor = c;
                 new ToolTip().SetToolTip(b, sw.N);
                 f.Controls.Add(b);
             }
@@ -402,34 +441,26 @@ namespace LumaGrid
         // ---- groups & presets
         void RebuildGroups()
         {
-            groupPanel.SuspendLayout();
-            foreach (Control c in groupPanel.Controls.Cast<Control>().ToList()) c.Dispose();
-            groupPanel.Controls.Clear();
-            foreach (var g in groups)
-            {
-                var grp = g;
-                var b = Btn(g.Name, (s, e) => SetSelection(new List<int>(grp.Ids)));
-                b.BackColor = Color.FromArgb(60, 52, 90);
-                b.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) GroupMenu(grp, (Control)s, e.Location); };
-                groupPanel.Controls.Add(b);
-            }
-            groupPanel.Controls.Add(Btn("+ Group", (s, e) =>
-            {
-                if (rig.Selection.Count == 0) { MessageBox.Show(this, "Select fixtures first, then save them as a group."); return; }
-                string n = Prompt("New group", "Group name:", "Group " + (groups.Count + 1));
-                if (n == null) return;
-                var g = new Group(); g.Name = n; g.Ids = new List<int>(rig.Selection);
-                groups.Add(g);
-                RebuildGroups();
-            }));
-            groupPanel.ResumeLayout();
+            groupGrid.Groups = groups;
+            groupGrid.Number();
+            groupGrid.Invalidate();
         }
 
         void GroupMenu(Group g, Control c, Point p)
         {
             var m = new ContextMenuStrip();
-            m.Items.Add("Overwrite with selection", null, (s, e) => { g.Ids = new List<int>(rig.Selection); });
+            m.Items.Add("Overwrite with selection", null, (s, e) => { if (rig.Selection.Count > 0) { g.Ids = new List<int>(rig.Selection); groupGrid.Invalidate(); } });
             m.Items.Add("Rename…", null, (s, e) => { string n = Prompt("Rename group", "Name:", g.Name); if (n != null) { g.Name = n; RebuildGroups(); } });
+            m.Items.Add("Colour…", null, (s, e) =>
+            {
+                using (var d = new ColorDialog())
+                {
+                    d.FullOpen = true;
+                    if (g.Color != 0) d.Color = Color.FromArgb(g.Color);
+                    if (d.ShowDialog(this) == DialogResult.OK) { g.Color = d.Color.ToArgb(); RebuildGroups(); }
+                }
+            });
+            m.Items.Add("No colour", null, (s, e) => { g.Color = 0; RebuildGroups(); });
             m.Items.Add("Delete", null, (s, e) => { groups.Remove(g); RebuildGroups(); });
             m.Show(c, p);
         }
@@ -514,7 +545,9 @@ namespace LumaGrid
                 Btn("Delete", (s, e) => DeleteFixtures()),
                 Btn("Fixture types…", (s, e) => { using (var d = new FixtureTypesDialog(this)) d.ShowDialog(this); RefreshPatchList(); })));
             page.Controls.Add(Flow(
-                Btn("Import Onyx / MA3 patch…", (s, e) => ImportPatch()),
+                Btn("Import ONYX show…", (s, e) => ImportOnyxShow()),
+                Btn("Import Onyx / MA3 patch…", (s, e) => ImportPatch())));
+            page.Controls.Add(Flow(
                 Btn("Add demo rig", (s, e) => AddDemoRig())));
 
             lvFix = new ListView();
@@ -924,12 +957,14 @@ namespace LumaGrid
             var cAttr = new DataGridViewComboBoxColumn(); cAttr.HeaderText = "Attribute"; cAttr.Items.AddRange(Attrs.All); cAttr.Width = Theme.S(120);
             cAttr.FlatStyle = FlatStyle.Flat;
             var cFine = new DataGridViewCheckBoxColumn(); cFine.HeaderText = "16-bit"; cFine.Width = Theme.S(55);
+            var cLow = new DataGridViewCheckBoxColumn(); cLow.HeaderText = "Fine of"; cLow.Width = Theme.S(55);
+            cLow.ToolTipText = "This channel is the fine (low byte) channel of the attribute, e.g. Pan fine";
             var cDef = new DataGridViewTextBoxColumn(); cDef.HeaderText = "Default"; cDef.Width = Theme.S(65);
             var cHi = new DataGridViewTextBoxColumn(); cHi.HeaderText = "Highlight"; cHi.Width = Theme.S(70);
             var cRng = new DataGridViewTextBoxColumn(); cRng.HeaderText = "Ranges  (Name:from-to; Name:from-to …)"; cRng.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            grid.Columns.AddRange(new DataGridViewColumn[] { cAttr, cFine, cDef, cHi, cRng });
+            grid.Columns.AddRange(new DataGridViewColumn[] { cAttr, cFine, cLow, cDef, cHi, cRng });
             foreach (var c in t.Channels)
-                grid.Rows.Add(c.Attr, c.Fine, c.Default.ToString(), c.Highlight >= 0 ? c.Highlight.ToString() : "", c.RangesText);
+                grid.Rows.Add(c.Attr, c.Fine, c.Low, c.Default.ToString(), c.Highlight >= 0 ? c.Highlight.ToString() : "", c.RangesText);
             grid.RowPostPaint += (s, e) =>
             {
                 if (e.RowIndex >= grid.Rows.Count - 1) return;
@@ -981,10 +1016,11 @@ namespace LumaGrid
                 var c = new ChannelDef();
                 c.Attr = attr;
                 c.Fine = Convert.ToBoolean(r.Cells[1].Value ?? false);
+                c.Low = !c.Fine && Convert.ToBoolean(r.Cells[2].Value ?? false);
                 int v;
-                c.Default = int.TryParse(Convert.ToString(r.Cells[2].Value), out v) ? Math.Max(0, Math.Min(255, v)) : 0;
-                c.Highlight = int.TryParse(Convert.ToString(r.Cells[3].Value), out v) ? Math.Max(0, Math.Min(255, v)) : -1;
-                c.Ranges = ChannelDef.ParseRanges(Convert.ToString(r.Cells[4].Value));
+                c.Default = int.TryParse(Convert.ToString(r.Cells[3].Value), out v) ? Math.Max(0, Math.Min(255, v)) : 0;
+                c.Highlight = int.TryParse(Convert.ToString(r.Cells[4].Value), out v) ? Math.Max(0, Math.Min(255, v)) : -1;
+                c.Ranges = ChannelDef.ParseRanges(Convert.ToString(r.Cells[5].Value));
                 chs.Add(c);
             }
             if (chs.Count == 0) { MessageBox.Show(this, "Add at least one channel."); return; }
@@ -1068,6 +1104,12 @@ namespace LumaGrid
         int Gap { get { return Theme.S(8); } }
         int Cols { get { return Math.Max(1, (ClientSize.Width - Gap) / (TileW + Gap)); } }
 
+        public bool GridLayout;   // user override: ignore the stage plan
+        readonly ToolTip tip = new ToolTip();
+        int tipFor = -1;
+
+        bool PlanMode(List<Fixture> list) { return !GridLayout && list.Count(f => f.OnPlan) >= 2; }
+
         List<Fixture> Snapshot()
         {
             lock (Rig.Lock) return Rig.Fixtures.OrderBy(f => f.Id).ToList();
@@ -1079,15 +1121,68 @@ namespace LumaGrid
             return new Rectangle(Gap + c * (TileW + Gap) + AutoScrollPosition.X, Gap + Theme.S(4) + r * (TileH + Gap) + AutoScrollPosition.Y, TileW, TileH);
         }
 
+        // tile rectangles in list order: a grid, or the ONYX stage plan scaled to fit (unplaced fixtures in a strip below)
+        Rectangle[] TileLayout(List<Fixture> list)
+        {
+            var rects = new Rectangle[list.Count];
+            if (!PlanMode(list))
+            {
+                for (int i = 0; i < list.Count; i++) rects[i] = TileRect(i);
+                return rects;
+            }
+            var placed = list.Where(f => f.OnPlan).ToList();
+            var loose = list.Where(f => !f.OnPlan).ToList();
+            int W = ClientSize.Width, H = ClientSize.Height, m = Theme.S(8);
+            // typical spacing between neighbours (plan units)
+            var nn = placed.Select(a => placed.Where(b => b != a).Select(b => Math.Sqrt((a.PlanX - b.PlanX) * (a.PlanX - b.PlanX) + (a.PlanY - b.PlanY) * (a.PlanY - b.PlanY)))
+                                              .DefaultIfEmpty(1).Min()).OrderBy(d => d).ToList();
+            double spacing = Math.Max(0.01, nn[nn.Count / 2]);
+            float x0 = placed.Min(f => f.PlanX), x1 = placed.Max(f => f.PlanX), y0 = placed.Min(f => f.PlanY), y1 = placed.Max(f => f.PlanY);
+            int strip = 0, sTile = Theme.S(46);
+            if (loose.Count > 0) { int per = Math.Max(1, (W - m) / (sTile + Theme.S(4))); strip = ((loose.Count + per - 1) / per) * (sTile + Theme.S(4)) + Theme.S(22); }
+            int tile = Theme.S(60);
+            double scale = 1;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                double sx = (W - 2 * m - tile) / Math.Max(0.01, x1 - x0), sy = (H - strip - 2 * m - tile) / Math.Max(0.01, y1 - y0);
+                scale = Math.Max(0.01, Math.Min(sx, sy));
+                tile = (int)Math.Max(Theme.S(26), Math.Min(Theme.S(84), spacing * scale * 0.92));
+            }
+            double usedW = (x1 - x0) * scale + tile, usedH = (y1 - y0) * scale + tile;
+            int ox = (int)((W - usedW) / 2), oy = (int)((H - strip - usedH) / 2);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var f = list[i];
+                if (!f.OnPlan) continue;
+                rects[i] = new Rectangle(ox + (int)((f.PlanX - x0) * scale), oy + (int)((f.PlanY - y0) * scale), tile, tile);
+            }
+            int k = 0, per2 = Math.Max(1, (W - m) / (sTile + Theme.S(4)));
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].OnPlan) continue;
+                rects[i] = new Rectangle(m + (k % per2) * (sTile + Theme.S(4)), H - strip + Theme.S(20) + (k / per2) * (sTile + Theme.S(4)), sTile, sTile);
+                k++;
+            }
+            return rects;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.Clear(BackColor);
             if (Rig == null) return;
             var list = Snapshot();
+            bool plan = PlanMode(list);
             int rows = (list.Count + Cols - 1) / Cols;
-            var min = new Size(0, Gap + rows * (TileH + Gap) + Theme.S(8));
+            var min = plan ? Size.Empty : new Size(0, Gap + rows * (TileH + Gap) + Theme.S(8));
             if (AutoScrollMinSize != min) AutoScrollMinSize = min;
+            var rects = TileLayout(list);
+            if (plan && list.Any(f => !f.OnPlan))
+            {
+                int top = rects.Where((r, i) => !list[i].OnPlan).Min(r => r.Y) - Theme.S(20);
+                using (var p = new Pen(Theme.Border)) g.DrawLine(p, Theme.S(8), top, ClientSize.Width - Theme.S(8), top);
+                TextRenderer.DrawText(g, "Not on the stage plan", Font, new Point(Theme.S(8), top + 2), Theme.Dim);
+            }
             if (list.Count == 0)
             {
                 TextRenderer.DrawText(g, "No fixtures patched yet — open the Patch tab to add or import fixtures.", Font, ClientRectangle, Theme.Dim,
@@ -1103,19 +1198,28 @@ namespace LumaGrid
                 for (int i = 0; i < list.Count; i++)
                 {
                     var f = list[i];
-                    var r = TileRect(i);
+                    var r = rects[i];
                     if (!r.IntersectsWith(e.ClipRectangle)) continue;
                     Dictionary<string, double> v;
                     if (!outv.TryGetValue(f.Id, out v)) v = new Dictionary<string, double>();
-                    using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, r);
-                    using (var p = new Pen(sel.Contains(f.Id) ? Theme.Accent : Theme.Border, sel.Contains(f.Id) ? 3 : 1))
+                    bool isSel = sel.Contains(f.Id);
+                    bool compact = r.Height < Theme.S(70);
+                    using (var b = new SolidBrush(Theme.Tile)) g.FillRectangle(b, r);
+                    using (var p = new Pen(isSel ? Color.FromArgb(220, 50, 50) : Theme.Border, isSel ? 3 : 1))
                         g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1);
 
                     Color c = BeamColor(f, v);
-                    int d = Theme.S(36);
-                    var circ = new Rectangle(r.X + (r.Width - d) / 2, r.Y + Theme.S(18), d, d);
+                    int d = compact ? (int)(r.Width * 0.56) : Theme.S(36);
+                    var circ = compact ? new Rectangle(r.X + (r.Width - d) / 2, r.Y + (r.Height - d) / 2 + Theme.S(4), d, d)
+                                       : new Rectangle(r.X + (r.Width - d) / 2, r.Y + Theme.S(18), d, d);
                     using (var b = new SolidBrush(c)) g.FillEllipse(b, circ);
                     using (var p = new Pen(Theme.Border)) g.DrawEllipse(p, circ);
+                    if (compact)
+                    {
+                        TextRenderer.DrawText(g, f.Id.ToString(), small, new Point(r.X + 1, r.Y), f.T == null ? Color.Orange : Theme.Text);
+                        if (Rig.InProg(f.Id)) using (var b = new SolidBrush(Color.FromArgb(255, 70, 70))) g.FillEllipse(b, r.Right - 8, r.Y + 3, 5, 5);
+                        continue;
+                    }
 
                     double pan, tilt;
                     if (f.T != null && (v.TryGetValue("Pan", out pan) | v.TryGetValue("Tilt", out tilt)))
@@ -1146,6 +1250,9 @@ namespace LumaGrid
                 r = Get(v, "Red"); g = Get(v, "Green"); b = Get(v, "Blue");
             }
             if (v.TryGetValue("White", out x)) { if (!hasMix) { r = g = b = 0; } r += x; g += x; b += x; hasMix = true; }
+            if (v.TryGetValue("CoolWhite", out x)) { if (!hasMix) { r = g = b = 0; } r += x * 0.85; g += x * 0.92; b += x; hasMix = true; }
+            if (v.TryGetValue("WarmWhite", out x)) { if (!hasMix) { r = g = b = 0; } r += x; g += x * 0.78; b += x * 0.5; hasMix = true; }
+            if (v.TryGetValue("Lime", out x)) { r += x * 0.6; g += x; }
             if (v.TryGetValue("Amber", out x)) { r += x; g += x * 0.55; }
             if (v.TryGetValue("UV", out x)) { r += x * 0.35; b += x * 0.8; }
             if (!hasMix && f.T != null && f.T.Has("ColorWheel"))
@@ -1171,13 +1278,25 @@ namespace LumaGrid
 
         int HitTest(Point p, List<Fixture> list)
         {
-            for (int i = 0; i < list.Count; i++) if (TileRect(i).Contains(p)) return i;
+            var rects = TileLayout(list);
+            for (int i = rects.Length - 1; i >= 0; i--) if (rects[i].Contains(p)) return i;
             return -1;
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             Focus();
+            if (e.Button == MouseButtons.Right && Rig != null)
+            {
+                var m = new ContextMenuStrip();
+                var it = new ToolStripMenuItem("Stage plan layout (from ONYX)") { Checked = !GridLayout };
+                it.Click += (s, a) => { GridLayout = false; Invalidate(); };
+                var it2 = new ToolStripMenuItem("Grid layout") { Checked = GridLayout };
+                it2.Click += (s, a) => { GridLayout = true; Invalidate(); };
+                m.Items.Add(it); m.Items.Add(it2);
+                m.Show(this, e.Location);
+                return;
+            }
             if (e.Button != MouseButtons.Left || Rig == null) return;
             var list = Snapshot();
             int hit = HitTest(e.Location, list);
@@ -1201,7 +1320,15 @@ namespace LumaGrid
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            if (bandStart == null) return;
+            if (bandStart == null)
+            {
+                if (Rig == null) return;
+                var list = Snapshot();
+                int h = HitTest(e.Location, list);
+                int id = h >= 0 ? list[h].Id : -1;
+                if (id != tipFor) { tipFor = id; tip.SetToolTip(this, h >= 0 ? list[h].Id + "  " + list[h].Name + "\n" + list[h].Type + "\n" + list[h].Universe + "." + list[h].Address : ""); }
+                return;
+            }
             var s = bandStart.Value;
             band = Rectangle.FromLTRB(Math.Min(s.X, e.X), Math.Min(s.Y, e.Y), Math.Max(s.X, e.X), Math.Max(s.Y, e.Y));
             Invalidate();
@@ -1214,7 +1341,10 @@ namespace LumaGrid
             var list = Snapshot();
             var sel = (ModifierKeys & Keys.Control) != 0 ? new List<int>(Rig.Selection) : new List<int>();
             if (band.Width > 3 || band.Height > 3)
-                for (int i = 0; i < list.Count; i++) if (TileRect(i).IntersectsWith(band) && !sel.Contains(list[i].Id)) sel.Add(list[i].Id);
+            {
+                var rects = TileLayout(list);
+                for (int i = 0; i < list.Count; i++) if (rects[i].IntersectsWith(band) && !sel.Contains(list[i].Id)) sel.Add(list[i].Id);
+            }
             if (SelectionChanged != null) SelectionChanged(sel);
             Invalidate();
         }

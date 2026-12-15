@@ -12,7 +12,7 @@ namespace LumaGrid
     {
         public static readonly string[] All = {
             "Dimmer", "Shutter",
-            "Red", "Green", "Blue", "White", "Amber", "UV", "Cyan", "Magenta", "Yellow", "CTO", "ColorWheel",
+            "Red", "Green", "Blue", "White", "Amber", "UV", "Lime", "CoolWhite", "WarmWhite", "Cyan", "Magenta", "Yellow", "CTO", "ColorWheel",
             "Pan", "Tilt",
             "Gobo", "GoboRotate", "Prism", "Zoom", "Focus", "Iris", "Frost",
             "Speed", "Control", "Generic"
@@ -24,6 +24,7 @@ namespace LumaGrid
             {
                 case "Dimmer": case "Shutter": return Family.Intensity;
                 case "Red": case "Green": case "Blue": case "White": case "Amber": case "UV":
+                case "Lime": case "CoolWhite": case "WarmWhite":
                 case "Cyan": case "Magenta": case "Yellow": case "CTO": case "ColorWheel": return Family.Color;
                 case "Pan": case "Tilt": return Family.Position;
                 case "Gobo": case "GoboRotate": case "Prism": case "Zoom": case "Focus": case "Iris": case "Frost": return Family.Beam;
@@ -34,7 +35,8 @@ namespace LumaGrid
         // additive color channels that a "virtual dimmer" scales when the fixture has no dimmer channel
         public static bool IsMix(string a)
         {
-            return a == "Red" || a == "Green" || a == "Blue" || a == "White" || a == "Amber" || a == "UV";
+            return a == "Red" || a == "Green" || a == "Blue" || a == "White" || a == "Amber" || a == "UV"
+                || a == "Lime" || a == "CoolWhite" || a == "WarmWhite";
         }
 
         public static string Label(string a)
@@ -44,6 +46,8 @@ namespace LumaGrid
                 case "ColorWheel": return "Color wheel";
                 case "GoboRotate": return "Gobo rotate";
                 case "Shutter": return "Shutter / strobe";
+                case "CoolWhite": return "Cool white";
+                case "WarmWhite": return "Warm white";
                 default: return a;
             }
         }
@@ -63,6 +67,7 @@ namespace LumaGrid
     {
         [XmlAttribute] public string Attr = "Generic";
         [XmlAttribute] public bool Fine;          // 16-bit: coarse then fine channel
+        [XmlAttribute] public bool Low;           // this channel is the fine (low) byte of Attr, anywhere in the footprint
         [XmlAttribute] public int Default;        // 0-255
         [XmlAttribute] public int Highlight = -1; // value used by Highlight/Locate, -1 = default
         public List<ChannelRange> Ranges = new List<ChannelRange>();
@@ -100,7 +105,10 @@ namespace LumaGrid
         [XmlIgnore] public string Key { get { return Manufacturer + " / " + Name + (string.IsNullOrEmpty(Mode) ? "" : " (" + Mode + ")"); } }
         [XmlIgnore] public int Footprint { get { int n = 0; foreach (var c in Channels) n += c.Fine ? 2 : 1; return n; } }
         public bool Has(string a) { foreach (var c in Channels) if (c.Attr == a) return true; return false; }
-        public ChannelDef Get(string a) { foreach (var c in Channels) if (c.Attr == a) return c; return null; }
+        public ChannelDef Get(string a) { foreach (var c in Channels) if (c.Attr == a && !c.Low) return c; return null; }
+        public bool HasLow(string a) { foreach (var c in Channels) if (c.Attr == a && c.Low) return true; return false; }
+        // a placeholder from patch import: Dimmer then Generic channels only
+        [XmlIgnore] public bool IsPlaceholder { get { return !BuiltIn && Channels.Skip(1).All(c => c.Attr == "Generic"); } }
         [XmlIgnore] public bool VirtualDimmer { get { return !Has("Dimmer") && Channels.Any(c => Attrs.IsMix(c.Attr)); } }
         [XmlIgnore] public bool HasRgb { get { return Has("Red") && Has("Green") && Has("Blue"); } }
 
@@ -132,7 +140,7 @@ namespace LumaGrid
         public static ChannelDef MemberwiseCloneDef(this ChannelDef c)
         {
             var d = new ChannelDef();
-            d.Attr = c.Attr; d.Fine = c.Fine; d.Default = c.Default; d.Highlight = c.Highlight;
+            d.Attr = c.Attr; d.Fine = c.Fine; d.Low = c.Low; d.Default = c.Default; d.Highlight = c.Highlight;
             foreach (var r in c.Ranges) d.Ranges.Add(new ChannelRange(r.Name, r.From, r.To));
             return d;
         }
@@ -187,7 +195,12 @@ namespace LumaGrid
         {
             if (types == null) return;
             bool changed = false;
-            foreach (var t in types) if (Find(t.Key) == null) { user.Add(t); changed = true; }
+            foreach (var t in types)
+            {
+                var have = Find(t.Key);
+                if (have == null) { user.Add(t); changed = true; }
+                else if (have.IsPlaceholder && !t.IsPlaceholder) { user.Remove(have); user.Add(t); changed = true; }
+            }
             if (changed) SaveUser();
         }
 
@@ -251,6 +264,9 @@ namespace LumaGrid
         [XmlAttribute] public int MapY = -1;
         [XmlAttribute] public bool InvertPan;
         [XmlAttribute] public bool InvertTilt;
+        [XmlAttribute] public bool OnPlan;        // has a stage-plan position
+        [XmlAttribute] public float PlanX;
+        [XmlAttribute] public float PlanY;        // screen-down
         [XmlIgnore] public FixtureType T;
         [XmlIgnore] public bool Mapped { get { return MapX >= 0 && MapY >= 0; } }
         public Fixture Clone() { return (Fixture)MemberwiseClone(); }
@@ -283,6 +299,8 @@ namespace LumaGrid
     public class Group
     {
         [XmlAttribute] public string Name = "";
+        [XmlAttribute] public int Number;   // slot in the group grid (1-based, 0 = next free)
+        [XmlAttribute] public int Color;    // ARGB of the colour strip, 0 = none
         public List<int> Ids = new List<int>();
     }
 
@@ -449,7 +467,9 @@ namespace LumaGrid
         public void Go(List<Cue> cues, int idx, double fade)
         {
             var target = new Dictionary<int, Dictionary<string, double>>();
-            for (int i = 0; i <= idx && i < cues.Count; i++)          // tracking: later cues override earlier ones
+            int from = 0;                                             // tracking starts at the cue list's first (block) cue
+            for (int i = Math.Min(idx, cues.Count - 1); i > 0; i--) if (cues[i].Block) { from = i; break; }
+            for (int i = from; i <= idx && i < cues.Count; i++)       // tracking: later cues override earlier ones
                 if (cues[i].Values != null)
                     foreach (var v in cues[i].Values) Put(target, v.Id, v.Attr, v.V);
             var fx = new List<FxDef>();
@@ -627,7 +647,13 @@ namespace LumaGrid
                 if (virt && Attrs.IsMix(c.Attr)) v *= dim;
                 if ((c.Attr == "Pan" && f.InvertPan) || (c.Attr == "Tilt" && f.InvertTilt)) v = 1 - v;
                 v = v < 0 ? 0 : (v > 1 ? 1 : v);
-                if (c.Fine)
+                if (c.Low || f.T.HasLow(c.Attr))
+                {
+                    int x = (int)Math.Round(v * 65535);
+                    if (ch < 512) u[ch] = c.Low ? (byte)(x & 0xFF) : (byte)(x >> 8);
+                    ch++;
+                }
+                else if (c.Fine)
                 {
                     int x = (int)Math.Round(v * 65535);
                     if (ch < 512) u[ch] = (byte)(x >> 8);

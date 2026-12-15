@@ -2,6 +2,14 @@
 
 Versions follow MAJOR.MINOR.PATCH. The version is set in `Version.cs` and shown in the title bar.
 
+## 0.3.0 — 2026-12-15
+- **Import ONYX show** (Patch tab → Import ONYX show…): reads `.OnyxShow` files directly, including fixture types with their real channel layouts (custom profiles too), patch, groups with their numbers and colours, stage-plan positions, and cue lists with values and fade times. Needs SQL Server LocalDB, which ONYX installs. ONYX FX and presets aren't imported yet.
+- **ONYX-style look**: black/red theme; colour wheel with brightness bar; family icon bar; tool row (Last, Next, HighLight, Locate, Odd, Even, Deselect, Select All, Clear); numbered group grid with colour strips (tap an empty box to record a group, right-click to rename, recolour or delete).
+- Fixture view lays fixtures out like the ONYX stage plan (right-click to switch to a grid); hover shows name and patch.
+- Cue lists: imported lists are kept as blocks in the cue list and tracking restarts at each list. Cues with no LED-matrix data leave the matrix alone.
+- Fine channels can sit anywhere in a fixture ("Fine of" in the fixture type editor), e.g. Pan, Tilt, Pan fine, Tilt fine.
+- New colour attributes: Lime, Cool white, Warm white.
+
 ## 0.2.1 — 2026-12-15
 - Import now reads ONYX "Export Patch" files (`<Show>.Fixture.ONYX.xml`): fixture number, name, manufacturer, model, mode, channel count and universe/address. Virtual ONYX items (zones, processors) are skipped.
 - Better type matching for small RGBW fixtures (wall washers, 4-channel strips).

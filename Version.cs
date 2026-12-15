@@ -11,6 +11,6 @@ namespace LumaGrid
     public static class AppInfo
     {
         // Bump this for every release (MAJOR.MINOR.PATCH) and add a CHANGELOG.md entry.
-        public const string Version = "0.2.1";
+        public const string Version = "0.3.0";
     }
 }

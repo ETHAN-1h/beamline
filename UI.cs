@@ -13,14 +13,17 @@ namespace LumaGrid
 {
     static class Theme
     {
-        public static readonly Color Bg = Color.FromArgb(22, 22, 26);
-        public static readonly Color Panel = Color.FromArgb(32, 32, 38);
-        public static readonly Color Button = Color.FromArgb(46, 46, 54);
-        public static readonly Color Input = Color.FromArgb(38, 38, 45);
-        public static readonly Color Border = Color.FromArgb(72, 72, 84);
-        public static readonly Color Text = Color.FromArgb(232, 232, 238);
-        public static readonly Color Dim = Color.FromArgb(150, 150, 162);
-        public static readonly Color Accent = Color.FromArgb(0, 150, 230);
+        // ONYX-style palette: black background, grey tiles, dark red for "selected"
+        public static readonly Color Bg = Color.FromArgb(0, 0, 0);
+        public static readonly Color Panel = Color.FromArgb(8, 8, 9);
+        public static readonly Color Button = Color.FromArgb(40, 40, 42);
+        public static readonly Color Input = Color.FromArgb(22, 22, 24);
+        public static readonly Color Border = Color.FromArgb(62, 62, 66);
+        public static readonly Color Text = Color.FromArgb(235, 235, 235);
+        public static readonly Color Dim = Color.FromArgb(150, 150, 150);
+        public static readonly Color Accent = Color.FromArgb(128, 26, 26);
+        public static readonly Color Tile = Color.FromArgb(38, 38, 40);
+        public static readonly Color TileEmpty = Color.FromArgb(0, 0, 0);
         public static readonly Color Go = Color.FromArgb(30, 140, 70);
         public static readonly Color Danger = Color.FromArgb(200, 40, 40);
         public static float Scale = 1f;
@@ -886,10 +889,15 @@ namespace LumaGrid
             Color bg = active ? Theme.Go : selected ? Theme.Accent : Theme.Input;
             using (var b = new SolidBrush(bg)) e.Graphics.FillRectangle(b, e.Bounds);
             var c = cues[e.Index];
+            if (c.Block && !string.IsNullOrEmpty(c.List) && !active && !selected)
+                using (var b = new SolidBrush(Theme.Button)) e.Graphics.FillRectangle(b, e.Bounds);
+            if (c.Block && e.Index > 0)
+                using (var p = new Pen(Theme.Accent, 2)) e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Top + 1, e.Bounds.Right, e.Bounds.Top + 1);
             var r = e.Bounds; r.X += S(8);
             TextRenderer.DrawText(e.Graphics, (e.Index + 1) + ".", Font, r, Theme.Dim, TextFormatFlags.VerticalCenter);
-            r.X += S(36);
-            TextRenderer.DrawText(e.Graphics, c.Name, Font, r, Theme.Text, TextFormatFlags.VerticalCenter);
+            r.X += S(36); r.Width -= S(180);
+            string label = !string.IsNullOrEmpty(c.List) && c.Block ? c.List + "  ›  " + c.Name : (!string.IsNullOrEmpty(c.List) ? "    " + c.Name : c.Name);
+            TextRenderer.DrawText(e.Graphics, label, Font, r, Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             var rr = e.Bounds; rr.Width -= S(10);
             int nv = c.Values == null ? 0 : c.Values.Select(v => v.Id).Distinct().Count();
             int nf = c.Fx == null ? 0 : c.Fx.Count;
@@ -920,11 +928,14 @@ namespace LumaGrid
         void GoTo(int idx)
         {
             if (idx < 0 || idx >= cues.Count) return;
-            var layers = LayerSettings.CloneList(cues[idx].Layers);
-            while (layers.Count < Engine.LayerCount) { var l = new LayerSettings(); l.Name = "Layer " + (layers.Count + 1); layers.Add(l); }
-            engine.Go(layers, cues[idx].Fade);
+            if (cues[idx].Layers != null && cues[idx].Layers.Count > 0)   // cues without matrix data (e.g. from ONYX) leave the matrix alone
+            {
+                var layers = LayerSettings.CloneList(cues[idx].Layers);
+                while (layers.Count < Engine.LayerCount) { var l = new LayerSettings(); l.Name = "Layer " + (layers.Count + 1); layers.Add(l); }
+                engine.Go(layers, cues[idx].Fade);
+                live = layers;
+            }
             rig.Go(cues, idx, cues[idx].Fade);
-            live = layers;
             currentCue = idx;
             lbCues.SelectedIndex = idx;
             lbCues.Invalidate();
@@ -1224,9 +1235,16 @@ namespace LumaGrid
                 ShowFile s;
                 try { s = LoadShowFile(d.FileName); }
                 catch (Exception ex) { MessageBox.Show(this, "Couldn't open show: " + ex.Message); return; }
+                ApplyShow(s, d.FileName);
+            }
+        }
+
+        void ApplyShow(ShowFile s, string path)
+        {
+            {
                 NormalizeLayers(s);
-                showPath = d.FileName;
-                Text = "LumaGrid — " + Path.GetFileName(showPath);
+                showPath = path;
+                if (path != null) Text = "LumaGrid — " + Path.GetFileName(showPath);
                 engine.SetPatch(s.Patch);
                 engine.Go(s.Layers, 0);
                 live = s.Layers;

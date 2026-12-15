@@ -154,6 +154,8 @@ namespace LumaGrid
     {
         public string Name = "Cue";
         public double Fade = 2.0;
+        [XmlAttribute] public string List = "";   // cue list it came from (Onyx import)
+        [XmlAttribute] public bool Block;         // first cue of a cue list: tracking restarts here
         public List<LayerSettings> Layers = new List<LayerSettings>();
         public List<FixVal> Values = new List<FixVal>();
         public List<FxDef> Fx = new List<FxDef>();

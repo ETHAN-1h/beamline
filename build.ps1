@@ -5,6 +5,7 @@ if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framewo
 Set-Location $PSScriptRoot
 & $csc /nologo /target:winexe /optimize+ /codepage:65001 /out:LumaGrid.exe `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Xml.dll `
-    Version.cs Model.cs Output.cs Sources.cs Engine.cs Fixtures.cs UI.cs ProgramUI.cs PatchImport.cs
+    /r:System.Data.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
+    Version.cs Model.cs Output.cs Sources.cs Engine.cs Fixtures.cs UI.cs ProgramUI.cs PatchImport.cs OnyxShow.cs OnyxUI.cs
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 Write-Host "Built $PSScriptRoot\LumaGrid.exe"

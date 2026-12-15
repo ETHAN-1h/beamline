@@ -1,0 +1,8 @@
+# build output (published as release assets instead)
+*.exe
+*.pdb
+# personal session data
+LumaGrid.show.xml
+fixtures.xml
+*.lgshow
+*.tmp

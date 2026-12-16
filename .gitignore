@@ -2,7 +2,9 @@
 *.exe
 *.pdb
 # personal session data
-LumaGrid.show.xml
+Beamline.show.xml
 fixtures.xml
 *.lgshow
+*.beamline
+LumaGrid.show.xml
 *.tmp

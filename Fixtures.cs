@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Xml.Serialization;
 
-namespace LumaGrid
+namespace Beamline
 {
     public enum Family { Intensity, Color, Position, Beam, Control }
 

@@ -9,11 +9,11 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Xml.Serialization;
 
-namespace LumaGrid
+namespace Beamline
 {
     static class Theme
     {
-        // ONYX-style palette: black background, grey tiles, dark red for "selected"
+        // console palette: black background, grey tiles, dark red for "selected"
         public static readonly Color Bg = Color.FromArgb(0, 0, 0);
         public static readonly Color Panel = Color.FromArgb(8, 8, 9);
         public static readonly Color Button = Color.FromArgb(40, 40, 42);
@@ -163,7 +163,8 @@ namespace LumaGrid
         bool loading;
         string showPath;
         string ffmpegPath = "";
-        readonly string autoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LumaGrid.show.xml");
+        readonly string autoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Beamline.show.xml");
+        readonly string oldAutoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LumaGrid.show.xml");   // before the rename
 
         LedView view;
         Label lblStatus, lblMaster;
@@ -205,7 +206,7 @@ namespace LumaGrid
 
         public MainForm()
         {
-            Text = "LumaGrid " + AppInfo.Version;
+            Text = "Beamline " + AppInfo.Display;
             Font = new Font("Segoe UI", 9f);
             BackColor = Theme.Bg; ForeColor = Theme.Text;
             Size = new Size(S(1360), S(860));
@@ -214,7 +215,7 @@ namespace LumaGrid
             KeyPreview = true;
 
             ShowFile show = null;
-            try { if (File.Exists(autoPath)) show = LoadShowFile(autoPath); } catch { }
+            try { if (File.Exists(autoPath)) show = LoadShowFile(autoPath); else if (File.Exists(oldAutoPath)) show = LoadShowFile(oldAutoPath); } catch { }
             if (show == null) show = DemoShow();
             NormalizeLayers(show);
             Library.LoadUser();
@@ -1103,7 +1104,7 @@ namespace LumaGrid
         static string FfmpegMissingText()
         {
             return "FFmpeg not found. Video files and cameras need it (effects, images, text and screen capture don't). " +
-                   "Install it with:  winget install Gyan.FFmpeg   then restart LumaGrid, or browse to ffmpeg.exe above.";
+                   "Install it with:  winget install Gyan.FFmpeg   then restart Beamline, or browse to ffmpeg.exe above.";
         }
 
         // ============================================================ master / status
@@ -1216,13 +1217,13 @@ namespace LumaGrid
             {
                 using (var d = new SaveFileDialog())
                 {
-                    d.Filter = "LumaGrid show|*.lgshow|All files|*.*";
-                    d.FileName = "My show.lgshow";
+                    d.Filter = "Beamline show|*.beamline|All files|*.*";
+                    d.FileName = "My show.beamline";
                     if (d.ShowDialog(this) != DialogResult.OK) return;
                     showPath = d.FileName;
                 }
             }
-            try { Save(showPath); Text = "LumaGrid — " + Path.GetFileName(showPath); }
+            try { Save(showPath); Text = "Beamline — " + Path.GetFileName(showPath); }
             catch (Exception ex) { MessageBox.Show(this, "Save failed: " + ex.Message); }
         }
 
@@ -1230,7 +1231,7 @@ namespace LumaGrid
         {
             using (var d = new OpenFileDialog())
             {
-                d.Filter = "LumaGrid show|*.lgshow;*.xml|All files|*.*";
+                d.Filter = "Beamline show|*.beamline;*.lgshow;*.xml|All files|*.*";
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 ShowFile s;
                 try { s = LoadShowFile(d.FileName); }
@@ -1244,7 +1245,7 @@ namespace LumaGrid
             {
                 NormalizeLayers(s);
                 showPath = path;
-                if (path != null) Text = "LumaGrid — " + Path.GetFileName(showPath);
+                if (path != null) Text = "Beamline — " + Path.GetFileName(showPath);
                 engine.SetPatch(s.Patch);
                 engine.Go(s.Layers, 0);
                 live = s.Layers;
@@ -1288,7 +1289,7 @@ namespace LumaGrid
             c3[0].Effect = "Fire"; c3[0].FlipV = false;
             var c4 = LayerSettings.Defaults();
             c4[0].Effect = "Clouds"; c4[0].Color1 = unchecked((int)0xFF00D0FF); c4[0].Color2 = unchecked((int)0xFF100040); c4[0].Speed = 0.6;
-            c4[1].Source = SourceType.Text; c4[1].Text = "LUMAGRID"; c4[1].Color1 = unchecked((int)0xFFFFFFFF); c4[1].Color2 = 0; c4[1].Blend = BlendMode.Lighten;
+            c4[1].Source = SourceType.Text; c4[1].Text = "BEAMLINE"; c4[1].Color1 = unchecked((int)0xFFFFFFFF); c4[1].Color2 = 0; c4[1].Blend = BlendMode.Lighten;
             var c5 = LayerSettings.Defaults();
             c5[0].Effect = "Bars"; c5[0].Color1 = unchecked((int)0xFFFF0040); c5[0].Color2 = unchecked((int)0xFF000000); c5[0].Angle = 90; c5[0].Speed = 2;
             c5[1].Source = SourceType.Effect; c5[1].Effect = "Rings"; c5[1].Color1 = unchecked((int)0xFF0060FF); c5[1].Color2 = 0;
@@ -1326,7 +1327,7 @@ namespace LumaGrid
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Scale = g.DpiX / 96f;
-            Application.ThreadException += (s, e) => MessageBox.Show(e.Exception.ToString(), "LumaGrid error");
+            Application.ThreadException += (s, e) => MessageBox.Show(e.Exception.ToString(), "Beamline error");
             Application.Run(new MainForm());
         }
     }

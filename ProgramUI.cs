@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace LumaGrid
+namespace Beamline
 {
     public partial class MainForm
     {
@@ -40,7 +40,7 @@ namespace LumaGrid
             var page = Page();
             int W = S(492);
 
-            // parameter area on top (colour wheel, sliders, position pad…) like ONYX's encoder area
+            // parameter area on top (colour wheel, sliders, position pad…) like a console's encoder area
             famPanel = new FlowLayoutPanel();
             famPanel.FlowDirection = FlowDirection.TopDown; famPanel.WrapContents = false; famPanel.AutoSize = true;
             famPanel.MinimumSize = new Size(W, S(120));

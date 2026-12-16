@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace LumaGrid
+namespace Beamline
 {
     // Renders layers at matrix resolution, mixes cues, maps pixels to the wiring and sends them out.
     public class Engine : IDisposable
@@ -69,7 +69,7 @@ namespace LumaGrid
             thread = new Thread(Loop);
             thread.IsBackground = true;
             thread.Priority = ThreadPriority.AboveNormal;
-            thread.Name = "LumaGrid engine";
+            thread.Name = "Beamline engine";
             thread.Start();
         }
 

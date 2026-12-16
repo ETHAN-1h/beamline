@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace LumaGrid
+namespace Beamline
 {
     // A source fills buf (w*h*3 floats, 0..1, row-major RGB) every frame.
     public interface ISource : IDisposable

@@ -10,7 +10,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace LumaGrid
+namespace Beamline
 {
     // ---------------------------------------------------------------- ONYX show (.OnyxShow) import
     // An .OnyxShow file is a SQL Server database backup (zipped in newer builds). We restore it into a
@@ -68,12 +68,12 @@ namespace LumaGrid
 
     public static class OnyxShowReader
     {
-        const string Instance = "LumaGridImport";
+        const string Instance = "BeamlineImport";
 
         public static OnyxShowData Read(string path, Action<string> progress)
         {
             if (progress == null) progress = s => { };
-            string tmp = Path.Combine(Path.GetTempPath(), "LumaGridOnyx", Guid.NewGuid().ToString("N"));
+            string tmp = Path.Combine(Path.GetTempPath(), "BeamlineOnyx", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tmp);
             string bak = Path.Combine(tmp, "show.bak");
             string db = "LGOnyx_" + Guid.NewGuid().ToString("N");
@@ -216,7 +216,7 @@ namespace LumaGrid
         }
         static string G(DataRow r, string c) { return S(r, c).ToLowerInvariant(); }   // guid key
 
-        // ONYX parameter path (e.g. "Source/Color/Red", "Head/Pan") -> LumaGrid attribute
+        // ONYX parameter path (e.g. "Source/Color/Red", "Head/Pan") -> Beamline attribute
         public static string MapAttr(string path, string chName)
         {
             string p = (path ?? "").ToLowerInvariant().Replace(" ", "");
@@ -393,7 +393,7 @@ namespace LumaGrid
                 if (!patch.TryGetValue(top, out cur) || u * 1000 + a < cur[0] * 1000 + cur[1]) patch[top] = new[] { u, a };
             }
 
-            var fixtureIdOf = new Dictionary<string, int>();   // top guid -> LumaGrid id
+            var fixtureIdOf = new Dictionary<string, int>();   // top guid -> Beamline id
             var usedIds = new HashSet<int>();
             var usedTypes = new HashSet<FixtureType>();
             foreach (var kv in patch.OrderBy(k => nrOf[k.Key]))
@@ -593,10 +593,10 @@ namespace LumaGrid
                 show.Patch = engine.Patch;
                 bool moved = chkMove.Checked && OnyxShowData.MoveMatrixClear(show.Patch, show.Fixtures);
                 ApplyShow(show, null);
-                Text = "LumaGrid " + AppInfo.Version + " — " + data.Name + " (from ONYX, not saved yet)";
+                Text = "Beamline " + AppInfo.Display + " — " + data.Name + " (from ONYX, not saved yet)";
                 MessageBox.Show(this, "Imported " + show.Fixtures.Count + " fixtures, " + show.Groups.Count + " groups and " + show.Cues.Count + " cues." +
                     (moved ? "\n\nThe LED matrix now starts at universe " + show.Patch.StartUniverse + " so it doesn't clash with the fixtures." : "") +
-                    "\n\nUse Save as… to keep it as a LumaGrid show.", "Import ONYX show");
+                    "\n\nUse Save as… to keep it as a Beamline show.", "Import ONYX show");
             }
         }
     }

@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using System.Xml;
 
-namespace LumaGrid
+namespace Beamline
 {
     public class ImportRow
     {
@@ -340,7 +340,7 @@ namespace LumaGrid
                 grid.DefaultCellStyle.BackColor = Theme.Input; grid.DefaultCellStyle.ForeColor = Theme.Text;
                 var cSrc = new DataGridViewTextBoxColumn(); cSrc.HeaderText = "Type in file"; cSrc.ReadOnly = true; cSrc.Width = S(300);
                 var cN = new DataGridViewTextBoxColumn(); cN.HeaderText = "Qty"; cN.ReadOnly = true; cN.Width = S(45);
-                var cMap = new DataGridViewComboBoxColumn(); cMap.HeaderText = "Use LumaGrid type"; cMap.Width = S(450);
+                var cMap = new DataGridViewComboBoxColumn(); cMap.HeaderText = "Use Beamline type"; cMap.Width = S(450);
                 cMap.FlatStyle = FlatStyle.Flat; cMap.Items.AddRange(choices.ToArray());
                 grid.Columns.AddRange(new DataGridViewColumn[] { cSrc, cN, cMap });
                 foreach (var r in distinct)

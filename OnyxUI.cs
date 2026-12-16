@@ -6,9 +6,9 @@ using System.Drawing.Imaging;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace LumaGrid
+namespace Beamline
 {
-    // ---------------------------------------------------------------- ONYX-style icon bar
+    // ---------------------------------------------------------------- console-style icon bar
     class IconBar : Control
     {
         public class Item

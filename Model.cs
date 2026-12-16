@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Xml.Serialization;
 
-namespace LumaGrid
+namespace Beamline
 {
     public enum Protocol { ArtNet, sACN, DDP }
     public enum Wiring { Horizontal, Vertical }
@@ -76,7 +76,7 @@ namespace LumaGrid
         public string Effect = "Rainbow";
         public string FilePath = "";
         public string Device = "";
-        public string Text = "LUMAGRID";
+        public string Text = "BEAMLINE";
         public int RegionX = 0, RegionY = 0, RegionW = 640, RegionH = 360;
         public int Color1 = unchecked((int)0xFFFF2060);
         public int Color2 = unchecked((int)0xFF2040FF);
@@ -161,7 +161,7 @@ namespace LumaGrid
         public List<FxDef> Fx = new List<FxDef>();
     }
 
-    [XmlRoot("LumaGridShow")]
+    [XmlRoot("LumaGridShow")]   // root name kept from the LumaGrid days so older shows still open
     public class ShowFile
     {
         public PatchSettings Patch = new PatchSettings();

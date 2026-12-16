@@ -1,17 +1,17 @@
-# LumaGrid
+# Beamline
 
 Windows lighting control for conventional/moving fixtures **and** addressable LED matrices, outputting Art-Net, sACN (E1.31) or DDP.
 
 ## Download and run
 
-1. Go to **Releases** (right side of the repo page) and download `LumaGrid.exe` from the latest version.
+1. Go to **Releases** (right side of the repo page) and download `Beamline.exe` from the latest version.
 2. Put it in its own folder and run it. Nothing else to install: it uses the .NET Framework that comes with Windows 10/11.
 3. *Optional, for video files and cameras:* install FFmpeg once:
    ```powershell
    winget install Gyan.FFmpeg
    ```
 
-LumaGrid saves your last session as `LumaGrid.show.xml` and custom fixture types as `fixtures.xml` next to the exe. Use **Save as…** to keep `.lgshow` show files.
+Beamline saves your last session as `Beamline.show.xml` and custom fixture types as `fixtures.xml` next to the exe. Use **Save as…** to keep `.beamline` show files. Shows from LumaGrid (`LumaGrid.show.xml`, `.lgshow`) still open.
 
 ## Quick start
 

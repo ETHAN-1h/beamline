@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-namespace LumaGrid
+namespace Beamline
 {
     // Sends pixel data over Art-Net, sACN (E1.31) or DDP.
     public class Output : IDisposable
@@ -97,7 +97,7 @@ namespace LumaGrid
         }
 
         static readonly byte[] AcnId = Encoding.ASCII.GetBytes("ASC-E1.17\0\0\0");
-        static readonly byte[] SrcName = Encoding.ASCII.GetBytes("LumaGrid");
+        static readonly byte[] SrcName = Encoding.ASCII.GetBytes("Beamline");
 
         void SendSacn(int uni, byte[] data, int off, int len)
         {

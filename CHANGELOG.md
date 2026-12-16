@@ -2,10 +2,15 @@
 
 Versions follow MAJOR.MINOR.PATCH. The version is set in `Version.cs` and shown in the title bar.
 
+## 0.3.1 beta — 2026-12-16
+- **LumaGrid is now Beamline.** The app, window title, exe (`Beamline.exe`) and autosave file (`Beamline.show.xml`) use the new name.
+- Upgrading: put `Beamline.exe` next to your old files. If there's no `Beamline.show.xml` yet, Beamline opens your last `LumaGrid.show.xml`. Your `fixtures.xml` works as before, and old `.lgshow` shows still open. New shows save as `.beamline`.
+- First public beta: the repository is now public. Expect rough edges and report anything odd.
+
 ## 0.3.0 — 2026-12-15
 - **Import ONYX show** (Patch tab → Import ONYX show…): reads `.OnyxShow` files directly, including fixture types with their real channel layouts (custom profiles too), patch, groups with their numbers and colours, stage-plan positions, and cue lists with values and fade times. Needs SQL Server LocalDB, which ONYX installs. ONYX FX and presets aren't imported yet.
-- **ONYX-style look**: black/red theme; colour wheel with brightness bar; family icon bar; tool row (Last, Next, HighLight, Locate, Odd, Even, Deselect, Select All, Clear); numbered group grid with colour strips (tap an empty box to record a group, right-click to rename, recolour or delete).
-- Fixture view lays fixtures out like the ONYX stage plan (right-click to switch to a grid); hover shows name and patch.
+- **Console-style look**: black/red theme; colour wheel with brightness bar; family icon bar; tool row (Last, Next, HighLight, Locate, Odd, Even, Deselect, Select All, Clear); numbered group grid with colour strips (tap an empty box to record a group, right-click to rename, recolour or delete).
+- Fixture view lays fixtures out on the stage plan imported from ONYX (right-click to switch to a grid); hover shows name and patch.
 - Cue lists: imported lists are kept as blocks in the cue list and tracking restarts at each list. Cues with no LED-matrix data leave the matrix alone.
 - Fine channels can sit anywhere in a fixture ("Fine of" in the fixture type editor), e.g. Pan, Tilt, Pan fine, Tilt fine.
 - New colour attributes: Lime, Cool white, Warm white.

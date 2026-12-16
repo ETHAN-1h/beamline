@@ -1,0 +1,43 @@
+name: macOS build
+
+# Builds the macOS app on a Mac runner (so it can be signed and zipped with the right permissions)
+# and attaches it to the GitHub release for the tag.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach the Mac zips to (e.g. v0.4.0-beta)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build Beamline.app
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          chmod +x desktop/package-mac.sh
+          ./desktop/package-mac.sh "${TAG#v}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beamline-macos
+          path: dist/*.zip
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            echo "waiting for release $TAG…"; sleep 30
+          done
+          gh release upload "$TAG" dist/*.zip --clobber

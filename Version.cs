@@ -12,7 +12,7 @@ namespace Beamline
     public static class AppInfo
     {
         // Bump this for every release (MAJOR.MINOR.PATCH) and add a CHANGELOG.md entry.
-        public const string Version = "0.3.1";
+        public const string Version = "0.4.0";
         public const string Channel = "beta";   // "" for a stable release
         public static string Display { get { return Version + (Channel.Length > 0 ? " " + Channel : ""); } }
     }

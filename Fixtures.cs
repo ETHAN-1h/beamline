@@ -151,7 +151,7 @@ namespace Beamline
     {
         static List<FixtureType> user = new List<FixtureType>();
         static readonly List<FixtureType> builtins = MakeBuiltins();
-        public static readonly string UserPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fixtures.xml");
+        public static readonly string UserPath = AppPaths.UserFixtures;
 
         public static IEnumerable<FixtureType> All { get { return builtins.Concat(user); } }
         public static List<FixtureType> User { get { return user; } }

@@ -8,3 +8,7 @@ fixtures.xml
 *.beamline
 LumaGrid.show.xml
 *.tmp
+# .NET build output (cross-platform build)
+bin/
+obj/
+dist/

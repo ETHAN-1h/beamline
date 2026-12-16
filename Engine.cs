@@ -64,7 +64,7 @@ namespace Beamline
 
         public void Start()
         {
-            timeBeginPeriod(1);
+            if (Os.IsWindows) timeBeginPeriod(1);   // 1 ms timer resolution (macOS timers are already fine)
             running = true;
             thread = new Thread(Loop);
             thread.IsBackground = true;
@@ -420,7 +420,7 @@ namespace Beamline
             foreach (var s in sources.Values) { try { s.Dispose(); } catch { } }
             sources.Clear();
             output.Dispose();
-            timeEndPeriod(1);
+            if (Os.IsWindows) timeEndPeriod(1);
         }
     }
 }

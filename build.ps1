@@ -6,6 +6,6 @@ Set-Location $PSScriptRoot
 & $csc /nologo /target:winexe /optimize+ /codepage:65001 /out:Beamline.exe `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Xml.dll `
     /r:System.Data.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
-    Version.cs Model.cs Output.cs Sources.cs Engine.cs Fixtures.cs UI.cs ProgramUI.cs PatchImport.cs OnyxShow.cs OnyxUI.cs
+    Version.cs Platform.cs ShowIO.cs Model.cs Output.cs Sources.cs SourcesGdi.cs Engine.cs Fixtures.cs UI.cs ProgramUI.cs PatchImport.cs OnyxShow.cs OnyxUI.cs
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 Write-Host "Built $PSScriptRoot\Beamline.exe"
